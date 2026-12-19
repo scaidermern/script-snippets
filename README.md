@@ -5,7 +5,8 @@ Handy snippets of various scripts, including:
 
 * `backup.sh`: create user and (full) system backups. make sure to check the list of excludes beforehand.
 * `checkFlashStorage.sh`: check health of USB flash drive, SD card or other (flash) storage.
-* `diffArchive.sh`: show the diff of two archive contents.
+* `diffArchives.sh`: show the diff of two archive contents.
+* `diffDirs.sh`: compare two directory trees, list files unique to each tree and show a diff stat (added/removed lines) for files with differing content.
 * `gpx_merge.py`: merge multiple GPX files into a single file.
 * `listLargeDebPackages.sh`: list all installed debian packages sorted by their size.
 * `listLargeDirs.sh`: recursively list all directories sorted by their content size.
