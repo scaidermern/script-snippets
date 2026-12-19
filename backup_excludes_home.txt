@@ -6,7 +6,7 @@
 /home/*/.android/avd/*
 /home/*/.cache/*
 /home/*/.ccache/*
-/home/*/.config/chromium/component_crx_cache 
+/home/*/.config/chromium/component_crx_cache
 /home/*/.config/discord/Cache/*
 /home/*/.fgfs/TerraSync/*
 /home/*/.googleearth/Cache/*

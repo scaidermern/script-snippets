@@ -49,20 +49,32 @@ tar_ext="tar.xz"
 export XZ_DEFAULTS="-T 0"
 
 # create backup
-date="$(date +%Y-%m-%d)"
-file_base="backup-$(hostname)-$date"
+backup_date="$(date +%Y-%m-%d)"
+file_base="backup-$(hostname)-$backup_date"
 file_home="${file_base}-home.$tar_ext"
 echo "creating user backup $file_home"
 time tar $tar_opts "$file_home" --exclude-from="$excl_home" /home/ /root/ 2>"${file_base}-home.log"
+if [ $? -ne 0 ]; then
+    echo "error: home backup failed. See ${file_base}-home.log"
+    exit 1
+fi
 echo
-if ! [ $full_backup ]; then
+if [ -z "$full_backup" ]; then
     file_sys="${file_base}-sys.$tar_ext"
     echo "creating system backup $file_sys"
     time tar $tar_opts "$file_sys" --exclude-from="$excl_sys" /etc/ /var/spool/ /var/www/ 2>"${file_base}-sys.log"
+    if [ $? -ne 0 ]; then
+        echo "error: system backup failed. See ${file_base}-sys.log"
+        exit 1
+    fi
 else
     file_sys="${file_base}-sys-full.$tar_ext"
     echo "creating full system backup $file_sys"
     time tar $tar_opts "$file_sys" --exclude-from="$excl_sys" / 2>"${file_base}-sys.log"
+    if [ $? -ne 0 ]; then
+        echo "error: full system backup failed. See ${file_base}-sys.log"
+        exit 1
+    fi
 fi
 
 echo
