@@ -1,10 +1,58 @@
 #!/bin/sh
 #
-# creates user and system backup.
-# pass option -f to create a full system backup instead of a compact one.
+# creates user and/or system backups.
+# use -h for help.
 #
 
 basedir=$(dirname "$0")
+
+usage() {
+    echo "usage: $0 [-f] [-s | -u] [-h]"
+    echo
+    echo "Create user and/or system backup."
+    echo
+    echo "options:"
+    echo "  -f  create a full system backup instead of a compact one"
+    echo "  -s  create only the system backup (use with -f for a full backup)"
+    echo "  -u  create only the user (home) backup"
+    echo "  -h  show this help and exit"
+    echo
+    echo "Without -s or -u, both user and system backups are created."
+}
+
+# check options
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -f)
+            full_backup="1"
+            ;;
+        -s)
+            system_only="1"
+            ;;
+        -u)
+            home_only="1"
+            ;;
+        -h)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "error: unknown option or argument: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+if [ -n "$system_only" ] && [ -n "$home_only" ]; then
+    echo "error: options -s and -u are mutually exclusive." >&2
+    exit 1
+fi
+if [ -n "$home_only" ] && [ -n "$full_backup" ]; then
+    echo "error: options -f and -u cannot be used together." >&2
+    exit 1
+fi
 
 # exclude files and directories listed in these files,
 # user-specific excludes:
@@ -27,11 +75,6 @@ if ! [ $(id -u) = 0 ]; then
     echo "warning: you should be root to run this script."
     echo
     sleep 5
-fi
-
-# check options
-if [ "$1" = "-f" ]; then
-    full_backup="1"
 fi
 
 # tar options and extension
@@ -58,29 +101,39 @@ export XZ_DEFAULTS="-T 0"
 # create backup
 backup_date="$(date +%Y-%m-%d)"
 file_base="backup-$(hostname)-$backup_date"
-file_home="${file_base}-home.$tar_ext"
-echo "creating user backup $file_home"
-time tar $tar_opts -f "$file_home" --exclude-from="$excl_home" /home/ /root/ 2>"${file_base}-home.log"
-if [ $? -ne 0 ]; then
-    echo "error: home backup failed. See ${file_base}-home.log"
-    exit 1
-fi
-echo
-if [ -z "$full_backup" ]; then
-    file_sys="${file_base}-sys.$tar_ext"
-    echo "creating system backup $file_sys"
-    time tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" /etc/ /var/spool/ /var/www/ 2>"${file_base}-sys.log"
+
+if [ -z "$system_only" ]; then
+    # create home backup
+    file_home="${file_base}-home.$tar_ext"
+    echo "creating user backup $file_home"
+    time tar $tar_opts -f "$file_home" --exclude-from="$excl_home" /home/ /root/ 2>"${file_base}-home.log"
     if [ $? -ne 0 ]; then
-        echo "error: system backup failed. See ${file_base}-sys.log"
+        echo "error: home backup failed. See ${file_base}-home.log"
         exit 1
     fi
-else
-    file_sys="${file_base}-sys-full.$tar_ext"
-    echo "creating full system backup $file_sys"
-    time tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" / 2>"${file_base}-sys.log"
-    if [ $? -ne 0 ]; then
-        echo "error: full system backup failed. See ${file_base}-sys.log"
-        exit 1
+    echo
+fi
+
+if [ -z "$home_only" ]; then
+    # create system backup
+    if [ -z "$full_backup" ]; then
+        # create compact system backup
+        file_sys="${file_base}-sys.$tar_ext"
+        echo "creating system backup $file_sys"
+        time tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" /etc/ /var/spool/ /var/www/ 2>"${file_base}-sys.log"
+        if [ $? -ne 0 ]; then
+            echo "error: system backup failed. See ${file_base}-sys.log"
+            exit 1
+        fi
+    else
+        # create full system backup
+        file_sys="${file_base}-sys-full.$tar_ext"
+        echo "creating full system backup $file_sys"
+        time tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" / 2>"${file_base}-sys.log"
+        if [ $? -ne 0 ]; then
+            echo "error: full system backup failed. See ${file_base}-sys.log"
+            exit 1
+        fi
     fi
 fi
 
