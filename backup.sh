@@ -42,7 +42,14 @@ fi
 #  -z gzip compression
 #  -v verbose output
 #  -f filename
-tar_opts="cpJvf"
+#  --xattrs save/restore extended attributes (e.g. file capabilities)
+#  --acls save/restore POSIX ACLs
+#  --numeric-owner store IDs instead of names (safer for restore)
+#  (add --selinux if you use SELinux)
+#
+# restore an archive as root with the same metadata options, e.g.:
+#  tar -xpJv --xattrs --acls --numeric-owner -f backup-....tar.xz
+tar_opts="-cpJv --xattrs --acls --numeric-owner"
 tar_ext="tar.xz"
 
 # enable parallel compression for xz
@@ -53,7 +60,7 @@ backup_date="$(date +%Y-%m-%d)"
 file_base="backup-$(hostname)-$backup_date"
 file_home="${file_base}-home.$tar_ext"
 echo "creating user backup $file_home"
-time tar $tar_opts "$file_home" --exclude-from="$excl_home" /home/ /root/ 2>"${file_base}-home.log"
+time tar $tar_opts -f "$file_home" --exclude-from="$excl_home" /home/ /root/ 2>"${file_base}-home.log"
 if [ $? -ne 0 ]; then
     echo "error: home backup failed. See ${file_base}-home.log"
     exit 1
@@ -62,7 +69,7 @@ echo
 if [ -z "$full_backup" ]; then
     file_sys="${file_base}-sys.$tar_ext"
     echo "creating system backup $file_sys"
-    time tar $tar_opts "$file_sys" --exclude-from="$excl_sys" /etc/ /var/spool/ /var/www/ 2>"${file_base}-sys.log"
+    time tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" /etc/ /var/spool/ /var/www/ 2>"${file_base}-sys.log"
     if [ $? -ne 0 ]; then
         echo "error: system backup failed. See ${file_base}-sys.log"
         exit 1
@@ -70,7 +77,7 @@ if [ -z "$full_backup" ]; then
 else
     file_sys="${file_base}-sys-full.$tar_ext"
     echo "creating full system backup $file_sys"
-    time tar $tar_opts "$file_sys" --exclude-from="$excl_sys" / 2>"${file_base}-sys.log"
+    time tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" / 2>"${file_base}-sys.log"
     if [ $? -ne 0 ]; then
         echo "error: full system backup failed. See ${file_base}-sys.log"
         exit 1
