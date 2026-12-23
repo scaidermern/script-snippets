@@ -1,7 +1,6 @@
 #!/bin/sh
 #
 # creates user and/or system backups.
-# use -h for help.
 #
 
 basedir=$(dirname "$0")
@@ -12,19 +11,19 @@ usage() {
     echo "Create user and/or system backup."
     echo
     echo "options:"
-    echo "  -f  create a full system backup instead of a compact one"
-    echo "  -s  create only the system backup (use with -f for a full backup)"
-    echo "  -u  create only the user (home) backup"
+    echo "  -f  create full system (without /home and /root) backup instead of a compact one"
+    echo "  -s  create only system (without /home and /root) backup"
+    echo "  -u  create only user (/home and /root) backup"
     echo "  -h  show this help and exit"
     echo
-    echo "Without -s or -u, both user and system backups are created."
+    echo "Default (without -s or -u): Both user and (compact) system backups are created."
 }
 
 # check options
 while [ $# -gt 0 ]; do
     case "$1" in
         -f)
-            full_backup="1"
+            full_sys_backup="1"
             ;;
         -s)
             system_only="1"
@@ -49,7 +48,7 @@ if [ -n "$system_only" ] && [ -n "$home_only" ]; then
     echo "error: options -s and -u are mutually exclusive." >&2
     exit 1
 fi
-if [ -n "$home_only" ] && [ -n "$full_backup" ]; then
+if [ -n "$home_only" ] && [ -n "$full_sys_backup" ]; then
     echo "error: options -f and -u cannot be used together." >&2
     exit 1
 fi
@@ -77,6 +76,13 @@ if ! [ $(id -u) = 0 ]; then
     sleep 5
 fi
 
+for i in date time nice tar; do
+    if ! command -v $i >/dev/null; then
+        echo "$i not found."
+        exit 1
+    fi
+done
+
 # tar options and extension
 #  -c create
 #  -p preserve permissions
@@ -102,40 +108,40 @@ export XZ_DEFAULTS="-T 0"
 backup_date="$(date +%Y-%m-%d)"
 file_base="backup-$(hostname)-$backup_date"
 
+backup_start=$(date +%s)
+echo "starting time: $(date)"
+echo
+
 if [ -z "$system_only" ]; then
     # create home backup
     file_home="${file_base}-home.$tar_ext"
     echo "creating user backup $file_home"
-    time tar $tar_opts -f "$file_home" --exclude-from="$excl_home" /home/ /root/ 2>"${file_base}-home.log"
-    if [ $? -ne 0 ]; then
-        echo "error: home backup failed. See ${file_base}-home.log"
-        exit 1
-    fi
+    time nice -19 tar $tar_opts -f "$file_home" --exclude-from="$excl_home" /home/ /root/ 2>"${file_base}-home.log"
     echo
 fi
 
 if [ -z "$home_only" ]; then
     # create system backup
-    if [ -z "$full_backup" ]; then
+    if [ -z "$full_sys_backup" ]; then
         # create compact system backup
         file_sys="${file_base}-sys.$tar_ext"
         echo "creating system backup $file_sys"
-        time tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" /etc/ /var/spool/ /var/www/ 2>"${file_base}-sys.log"
-        if [ $? -ne 0 ]; then
-            echo "error: system backup failed. See ${file_base}-sys.log"
-            exit 1
-        fi
+        time nice -19 tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" /etc/ /var/spool/ /var/www/ 2>"${file_base}-sys.log"
     else
         # create full system backup
         file_sys="${file_base}-sys-full.$tar_ext"
         echo "creating full system backup $file_sys"
-        time tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" / 2>"${file_base}-sys.log"
-        if [ $? -ne 0 ]; then
-            echo "error: full system backup failed. See ${file_base}-sys.log"
-            exit 1
-        fi
+        time nice -19 tar $tar_opts -f "$file_sys" --exclude-from="$excl_sys" / 2>"${file_base}-sys.log"
     fi
 fi
 
+backup_end=$(date +%s)
+duration=$((backup_end - backup_start))
+hours=$((duration / 3600))
+minutes=$(( (duration % 3600) / 60 ))
+seconds=$((duration % 60))
+
 echo
-echo "done."
+echo "ending time: $(date)"
+printf 'total backup duration: %02d:%02d:%02d\n' \
+    "$hours" "$minutes" "$seconds"
